@@ -1,3 +1,4 @@
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -29,4 +30,24 @@ model Memory {
   updatedAt DateTime @updatedAt
 
   @@index([agentId])
+}
+
+model Conversation {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  messages  Message[]
+}
+
+model Message {
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  role      String
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([conversationId, createdAt])
 }
