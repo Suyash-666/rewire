@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -15,21 +14,84 @@ model Agent {
   updatedAt DateTime @updatedAt
 
   memories  Memory[]
+  timelines Timeline[]
+}
+
+model Timeline {
+  id               String     @id @default(uuid())
+  name             String     @default("Main")
+  agentId          String
+  agent            Agent      @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  parentTimelineId String?
+  parentTimeline   Timeline?  @relation("TimelineForks", fields: [parentTimelineId], references: [id], onDelete: SetNull)
+  childTimelines   Timeline[] @relation("TimelineForks")
+  memories         Memory[]
+  createdAt        DateTime   @default(now())
+
+  @@index([agentId])
+  @@index([parentTimelineId])
 }
 
 model Memory {
-  id        String   @id @default(uuid())
-  content   String
-  type      String   @default("general")
-  pinned    Boolean  @default(false)
+  id          String           @id @default(uuid())
+  content     String
+  type        String           @default("general")
+  pinned      Boolean          @default(false)
+  forgottenAt DateTime?
 
-  agentId   String
-  agent     Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  agentId     String
+  agent       Agent            @relation(fields: [agentId], references: [id], onDelete: Cascade)
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  timelineId  String?
+  timeline    Timeline?        @relation(fields: [timelineId], references: [id], onDelete: SetNull)
+
+  versions    MemoryVersion[]
+  surgeryOps  SurgeryOp[]
+
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
 
   @@index([agentId])
+  @@index([timelineId])
+  @@index([forgottenAt])
+}
+
+model MemoryVersion {
+  id          String     @id @default(uuid())
+  memoryId    String
+  memory      Memory     @relation(fields: [memoryId], references: [id], onDelete: Restrict)
+  version     Int
+  content     String
+  type        String
+  pinned      Boolean    @default(false)
+  createdAt   DateTime   @default(now())
+
+  provenance  Provenance?
+
+  @@unique([memoryId, version])
+  @@index([memoryId, createdAt])
+}
+
+model Provenance {
+  id              String        @id @default(uuid())
+  memoryVersionId String        @unique
+  memoryVersion   MemoryVersion @relation(fields: [memoryVersionId], references: [id], onDelete: Cascade)
+  source          String
+  actor           String
+  metadata        Json?
+  createdAt       DateTime      @default(now())
+}
+
+model SurgeryOp {
+  id        String   @id @default(uuid())
+  memoryId  String
+  memory    Memory   @relation(fields: [memoryId], references: [id], onDelete: Restrict)
+  operation String
+  actor     String
+  details   Json?
+  createdAt DateTime @default(now())
+
+  @@index([memoryId, createdAt])
 }
 
 model Conversation {
