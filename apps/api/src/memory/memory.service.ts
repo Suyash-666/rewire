@@ -5,8 +5,25 @@ import {
 } from "@nestjs/common";
 import { prisma } from "@rewire/db";
 
+export function buildContextMemoryQuery(agentId: string, timelineId?: string) {
+  return {
+    where: {
+      agentId,
+      forgottenAt: null,
+      ...(timelineId ? { timelineId } : {}),
+    },
+    orderBy: [{ pinned: "desc" as const }, { createdAt: "desc" as const }],
+    take: 50,
+    select: { content: true, type: true, pinned: true },
+  };
+}
+
 @Injectable()
 export class MemoryService {
+  async getContextMemories(agentId: string, timelineId?: string) {
+    return prisma.memory.findMany(buildContextMemoryQuery(agentId, timelineId));
+  }
+
   async createMemory(body: {
     agentId?: string;
     content?: string;

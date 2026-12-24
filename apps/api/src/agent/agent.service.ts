@@ -7,10 +7,38 @@ import { ConfigService } from "@nestjs/config";
 import Groq from "groq-sdk";
 import { randomUUID } from "crypto";
 import { prisma } from "@rewire/db";
+import { MemoryService } from "../memory/memory.service";
+
+const MAX_CONTEXT_MEMORIES = 8;
+const MAX_MEMORY_CONTEXT_CHARS = 6000;
+
+type ContextMemory = { content: string; type: string; pinned: boolean };
+
+export function formatMemoryContext(memories: ContextMemory[]): string | undefined {
+  const selected: string[] = [];
+  let remaining = MAX_MEMORY_CONTEXT_CHARS;
+
+  for (const memory of memories) {
+    if (selected.length >= MAX_CONTEXT_MEMORIES || remaining <= 0) break;
+    const content = memory.content.trim();
+    if (!content) continue;
+    const entry = `[${memory.pinned ? "Pinned" : "Memory"} | ${memory.type}] ${content}`;
+    const bounded = entry.slice(0, remaining);
+    if (bounded) selected.push(bounded);
+    remaining -= bounded.length;
+  }
+
+  if (!selected.length) return undefined;
+  return `Relevant agent memories (reference context):\n${selected.join("\n")}`
+    .slice(0, MAX_MEMORY_CONTEXT_CHARS);
+}
 
 @Injectable()
 export class AgentService {
-  constructor(private readonly configService: ConfigService) {}
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly memoryService: MemoryService,
+  ) {}
 
   private getGroqClient(): Groq {
     const apiKey = this.configService.get<string>("GROQ_API_KEY");
@@ -62,7 +90,12 @@ export class AgentService {
     throw new Error(`Invalid tool call: ${name}`);
   }
 
-async generateResponse(prompt: string, conversationId?: string) {
+async generateResponse(
+  prompt: string,
+  conversationId?: string,
+  agentId?: string,
+  timelineId?: string,
+) {
   const groq = this.getGroqClient();
   const model = this.configService.get<string>(
     "GROQ_MODEL",
@@ -101,13 +134,18 @@ async generateResponse(prompt: string, conversationId?: string) {
     orderBy: { createdAt: "asc" },
   });
 
+  const memories = agentId
+    ? await this.memoryService.getContextMemories(agentId, timelineId)
+    : [];
+  const memoryContext = formatMemoryContext(memories);
   const messages: any[] = [
     {
       role: "system",
       content:
         "You are the AI agent powering Rewire. " +
         "Use multiply_numbers whenever multiplication is requested. " +
-        "Explain results clearly.",
+        "Explain results clearly." +
+        (memoryContext ? `\n\n---\n${memoryContext}\n---` : ""),
     },
     ...history.map((message) => ({
       role: message.role,

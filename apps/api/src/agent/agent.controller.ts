@@ -12,7 +12,12 @@ export class AgentController {
 
 @Post("chat")
 async chat(
-  @Body() body: { prompt?: string; conversationId?: string }
+  @Body() body: {
+    prompt?: string;
+    conversationId?: string;
+    agentId?: string;
+    timelineId?: string;
+  }
 ) {
   const prompt = body?.prompt?.trim();
 
@@ -29,9 +34,21 @@ async chat(
     throw new BadRequestException("A valid conversationId is required");
   }
 
+  for (const [field, value] of [["agentId", body?.agentId], ["timelineId", body?.timelineId]] as const) {
+    if (value !== undefined && (typeof value !== "string" || !value.trim() || value.length > 100)) {
+      throw new BadRequestException(`A valid ${field} is required`);
+    }
+  }
+
+  if (body?.timelineId && !body.agentId) {
+    throw new BadRequestException("agentId is required when timelineId is provided");
+  }
+
   return this.agentService.generateResponse(
     prompt,
-    body.conversationId?.trim()
+    body.conversationId?.trim(),
+    body.agentId?.trim(),
+    body.timelineId?.trim(),
   );
 }
 
