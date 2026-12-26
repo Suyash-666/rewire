@@ -23,7 +23,7 @@ export class TimelineController {
   }
 
   @Post(":id/fork")
-  forkTimeline(@Param("id") id: string, @Body() body: any) {
+  forkTimeline(@Param("id") id: string, @Body() body: { name?: string; actor?: string; note?: string }) {
     return this.timelineService.forkTimeline(id, body);
   }
 }

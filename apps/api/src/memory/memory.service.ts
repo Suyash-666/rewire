@@ -182,6 +182,7 @@ export class MemoryService {
       type?: string;
       source?: string;
       actor?: string;
+      note?: string;
     },
   ): Promise<unknown> {
     const memoryId = id.trim();
@@ -189,6 +190,7 @@ export class MemoryService {
     const type = body.type?.trim();
     const source = body.source?.trim() || "memory_surgery";
     const actor = body.actor?.trim() || "user";
+    const note = body.note?.trim();
 
     if (!memoryId) {
       throw new BadRequestException("A valid memory ID is required");
@@ -206,6 +208,9 @@ export class MemoryService {
     }
     if (content === undefined && type === undefined) {
       throw new BadRequestException("Provide content or type to update");
+    }
+    if (!note) {
+      throw new BadRequestException("A non-empty surgery note is required");
     }
 
     return prisma.$transaction(async (tx) => {
@@ -250,7 +255,7 @@ export class MemoryService {
           memoryId,
           operation: "update",
           actor,
-          details: { version: nextVersion },
+          details: { version: nextVersion, note },
         },
       });
 
@@ -271,10 +276,11 @@ export class MemoryService {
 
   async setPinned(
     id: string,
-    body: { pinned?: boolean; actor?: string },
+    body: { pinned?: boolean; actor?: string; note?: string },
   ): Promise<unknown> {
     const memoryId = id.trim();
     const actor = body.actor?.trim() || "user";
+    const note = body.note?.trim();
 
     if (!memoryId) {
       throw new BadRequestException("A valid memory ID is required");
@@ -284,6 +290,9 @@ export class MemoryService {
     }
     if (actor.length > 100) {
       throw new BadRequestException("Actor must not exceed 100 characters");
+    }
+    if (!note) {
+      throw new BadRequestException("A non-empty surgery note is required");
     }
 
     return prisma.$transaction(async (tx) => {
@@ -338,7 +347,7 @@ export class MemoryService {
           memoryId,
           operation: body.pinned ? "pin" : "unpin",
           actor,
-          details: { version: nextVersion },
+          details: { version: nextVersion, note },
         },
       });
 
@@ -357,16 +366,20 @@ export class MemoryService {
 
   async forgetMemory(
     id: string,
-    body: { actor?: string },
+    body: { actor?: string; note?: string },
   ): Promise<unknown> {
     const memoryId = id.trim();
     const actor = body.actor?.trim() || "user";
+    const note = body.note?.trim();
 
     if (!memoryId) {
       throw new BadRequestException("A valid memory ID is required");
     }
     if (actor.length > 100) {
       throw new BadRequestException("Actor must not exceed 100 characters");
+    }
+    if (!note) {
+      throw new BadRequestException("A non-empty surgery note is required");
     }
 
     return prisma.$transaction(async (tx) => {
@@ -390,7 +403,7 @@ export class MemoryService {
           memoryId,
           operation: "forget",
           actor,
-          details: { forgottenAt: forgottenAt.toISOString() },
+          details: { forgottenAt: forgottenAt.toISOString(), note },
         },
       });
 

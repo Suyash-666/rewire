@@ -56,6 +56,7 @@ export class MemoryController {
       type?: string;
       source?: string;
       actor?: string;
+      note?: string;
     },
   ): Promise<unknown> {
     if (!body || typeof body !== "object") {
@@ -67,7 +68,7 @@ export class MemoryController {
   @Patch(":id/pin")
   async setPinned(
     @Param("id") id: string,
-    @Body() body: { pinned?: boolean; actor?: string },
+    @Body() body: { pinned?: boolean; actor?: string; note?: string },
   ): Promise<unknown> {
     if (!body || typeof body !== "object") {
       throw new BadRequestException("A valid request body is required");
@@ -78,7 +79,7 @@ export class MemoryController {
   @Delete(":id")
   async forgetMemory(
     @Param("id") id: string,
-    @Body() body: { actor?: string },
+    @Body() body: { actor?: string; note?: string },
   ): Promise<unknown> {
     return this.memoryService.forgetMemory(id, body ?? {});
   }
