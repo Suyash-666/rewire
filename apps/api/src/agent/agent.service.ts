@@ -90,11 +90,47 @@ export class AgentService {
     throw new Error(`Invalid tool call: ${name}`);
   }
 
+  private async persistRun(
+    prompt: string,
+    conversationId: string,
+    agentId: string | undefined,
+    timelineId: string | undefined,
+    counterfactualRerunId: string | undefined,
+    response: {
+      conversationId?: string;
+      content: string;
+      model: string;
+      usage: unknown;
+      trace: Array<Record<string, unknown>>;
+      warning?: string;
+    },
+  ) {
+    const run = await prisma.agentRun.create({
+      data: {
+        task: prompt,
+        agentId: agentId ?? null,
+        timelineId: timelineId ?? null,
+        conversationId,
+        counterfactualRerunId: counterfactualRerunId ?? null,
+        result: {
+          content: response.content,
+          model: response.model,
+          usage: response.usage ?? null,
+          ...(response.warning ? { warning: response.warning } : {}),
+        },
+        trace: response.trace as never,
+      },
+    });
+
+    return { ...response, runId: run.id };
+  }
+
 async generateResponse(
   prompt: string,
   conversationId?: string,
   agentId?: string,
   timelineId?: string,
+  counterfactualRerunId?: string,
 ) {
   const groq = this.getGroqClient();
   const model = this.configService.get<string>(
@@ -178,13 +214,13 @@ async generateResponse(
         },
       });
 
-      return {
+      return this.persistRun(prompt, conversation.id, agentId, timelineId, counterfactualRerunId, {
         conversationId: conversation.id,
         content,
         model: completion.model,
         usage: completion.usage,
         trace,
-      };
+      });
     }
 
     messages.push(assistantMessage);
@@ -258,14 +294,14 @@ async generateResponse(
     },
   });
 
-  return {
+  return this.persistRun(prompt, conversation.id, agentId, timelineId, counterfactualRerunId, {
     conversationId: conversation.id,
     content,
     model: completion.model,
     usage: completion.usage,
     trace,
     warning: "Maximum tool execution rounds reached.",
-  };
+  });
 }
 
   async generateTravelResponse(prompt: string) {

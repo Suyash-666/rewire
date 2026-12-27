@@ -15,18 +15,21 @@ model Agent {
 
   memories  Memory[]
   timelines Timeline[]
+  runs      AgentRun[]
 }
 
 model Timeline {
-  id               String     @id @default(uuid())
-  name             String     @default("Main")
-  agentId          String
-  agent            Agent      @relation(fields: [agentId], references: [id], onDelete: Cascade)
-  parentTimelineId String?
-  parentTimeline   Timeline?  @relation("TimelineForks", fields: [parentTimelineId], references: [id], onDelete: SetNull)
-  childTimelines   Timeline[] @relation("TimelineForks")
-  memories         Memory[]
-  createdAt        DateTime   @default(now())
+  id                   String     @id @default(uuid())
+  name                 String     @default("Main")
+  agentId              String
+  agent                Agent      @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  parentTimelineId     String?
+  parentTimeline       Timeline?  @relation("TimelineForks", fields: [parentTimelineId], references: [id], onDelete: SetNull)
+  childTimelines       Timeline[] @relation("TimelineForks")
+  memories             Memory[]
+  runs                 AgentRun[]
+  counterfactualReruns CounterfactualRerun[]
+  createdAt            DateTime   @default(now())
 
   @@index([agentId])
   @@index([parentTimelineId])
@@ -100,6 +103,7 @@ model Conversation {
   updatedAt DateTime  @updatedAt
 
   messages  Message[]
+  runs      AgentRun[]
 }
 
 model Message {
@@ -112,4 +116,51 @@ model Message {
   createdAt DateTime @default(now())
 
   @@index([conversationId, createdAt])
+}
+
+enum CounterfactualRerunStatus {
+  queued
+  active
+  completed
+  failed
+}
+
+model AgentRun {
+  id             String        @id @default(uuid())
+  agentId        String?
+  agent          Agent?        @relation(fields: [agentId], references: [id], onDelete: SetNull)
+  timelineId     String?
+  timeline       Timeline?     @relation(fields: [timelineId], references: [id], onDelete: SetNull)
+  conversationId String?
+  conversation   Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  task           String
+  result         Json
+  trace          Json?
+  createdAt      DateTime      @default(now())
+
+  baselineReruns CounterfactualRerun[] @relation("BaselineRun")
+  resultRerun    CounterfactualRerun?  @relation("RerunResult")
+  counterfactualRerunId String?              @unique
+  counterfactualRerun   CounterfactualRerun? @relation("RerunExecution", fields: [counterfactualRerunId], references: [id], onDelete: SetNull)
+
+  @@index([agentId, createdAt])
+  @@index([conversationId])
+}
+
+model CounterfactualRerun {
+  id            String                    @id @default(uuid())
+  baselineRunId String
+  baselineRun   AgentRun                  @relation("BaselineRun", fields: [baselineRunId], references: [id], onDelete: Cascade)
+  timelineId    String
+  timeline      Timeline                  @relation(fields: [timelineId], references: [id], onDelete: Cascade)
+  status        CounterfactualRerunStatus @default(queued)
+  resultRunId   String?                   @unique
+  resultRun     AgentRun?                 @relation("RerunResult", fields: [resultRunId], references: [id], onDelete: SetNull)
+  executionRun  AgentRun?                 @relation("RerunExecution")
+  errorInfo     String?
+  createdAt     DateTime                  @default(now())
+  completedAt   DateTime?
+
+  @@unique([baselineRunId, timelineId])
+  @@index([status, createdAt])
 }

@@ -2,10 +2,11 @@ import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { HealthController } from "./health/health.controller";
 import { DatabaseService } from "./database.service";
-import { RedisService } from "./redis.service";
+import { RedisModule } from "./redis.module";
 import { AgentModule } from "./agent/agent.module";
 import { MemoryModule } from "./memory/memory.module";
 import { TimelineModule } from "./timeline/timeline.module";
+import { CounterfactualRerunModule } from "./counterfactual-rerun/counterfactual-rerun.module";
 
 @Module({
   imports: [
@@ -16,8 +17,10 @@ import { TimelineModule } from "./timeline/timeline.module";
     AgentModule,
     MemoryModule,
     TimelineModule,
+    RedisModule,
+    CounterfactualRerunModule,
   ],
   controllers: [HealthController],
-  providers: [DatabaseService, RedisService],
+  providers: [DatabaseService],
 })
 export class AppModule {}
