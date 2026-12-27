@@ -187,6 +187,7 @@ export default function MemoryGraphPage() {
           <nav className="flex items-center gap-1 text-xs" aria-label="Main navigation">
             <Link href="/" className="rounded-md px-3 py-2 text-zinc-500 transition hover:bg-zinc-900 hover:text-zinc-200">Overview</Link>
             <Link href="/memory-graph" className="rounded-md bg-zinc-900 px-3 py-2 text-zinc-100">Memory graph</Link>
+            <Link href="/diff" className="rounded-md px-3 py-2 text-zinc-500 transition hover:bg-zinc-900 hover:text-zinc-200">Diff</Link>
           </nav>
         </div>
       </header>

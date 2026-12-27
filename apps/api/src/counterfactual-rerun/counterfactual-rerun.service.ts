@@ -21,6 +21,7 @@ export interface CounterfactualRerunEnqueued {
 }
 
 export interface CounterfactualRerunView extends CounterfactualRerunEnqueued {
+  resultRunId: string | null;
   result: unknown;
   trace: unknown;
   errorInfo: string | null;
@@ -109,6 +110,7 @@ export class CounterfactualRerunService implements OnModuleDestroy {
       baselineRunId: rerun.baselineRunId,
       timelineId: rerun.timelineId,
       status: rerun.status,
+      resultRunId: rerun.resultRunId,
       result: rerun.resultRun?.result ?? null,
       trace: rerun.resultRun?.trace ?? null,
       errorInfo: rerun.errorInfo,
