@@ -8,6 +8,7 @@ import { MemoryModule } from "./memory/memory.module";
 import { TimelineModule } from "./timeline/timeline.module";
 import { CounterfactualRerunModule } from "./counterfactual-rerun/counterfactual-rerun.module";
 import { RunDiffModule } from "./run-diff/run-diff.module";
+import { EvalsModule } from "./evals/evals.module";
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { RunDiffModule } from "./run-diff/run-diff.module";
     RedisModule,
     CounterfactualRerunModule,
     RunDiffModule,
+    EvalsModule,
   ],
   controllers: [HealthController],
   providers: [DatabaseService],
