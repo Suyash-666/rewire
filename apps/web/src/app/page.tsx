@@ -64,6 +64,7 @@ export default function Home() {
             Memory graph
           </Link>
           <Link href="/diff" className="ml-2 inline-flex h-8 items-center gap-2 rounded-md border border-zinc-800 bg-zinc-900 px-3 text-xs text-zinc-200 transition hover:border-violet-500/40 hover:text-violet-200"><ArrowLeftRight size={13} className="text-violet-300" />Diff</Link>
+          <Link href="/evaluation" className="ml-2 inline-flex h-8 items-center gap-2 rounded-md border border-zinc-800 bg-zinc-900 px-3 text-xs text-zinc-200 transition hover:border-violet-500/40 hover:text-violet-200">Evaluation</Link>
         </div>
 
         <Separator className="my-8 bg-zinc-800" />

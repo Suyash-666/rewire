@@ -2,7 +2,11 @@
 
 The version-controlled suite in `fixtures.ts` contains ten stable fixture IDs. A fixture stores its prompt, expected constraints, forbidden outcomes, memory state, expected instruction behavior, and explicit text criteria. Fixture prompts are fixed and use no live travel data.
 
-`POST /evals/run` evaluates one persisted run against one fixture. The normalized run task must exactly match the fixture prompt, so an answer to one task cannot be presented as a ten-task suite result. Each accepted evaluation creates a new `EvalResult` history row. A future suite runner can execute each fixture prompt through the agent and evaluate each resulting run separately.
+`POST /evals/run` evaluates one persisted run against one fixture. The normalized run task must exactly match the fixture prompt, so an answer to one task cannot be presented as a ten-task suite result. Each accepted evaluation creates a new `EvalResult` history row.
+
+`POST /evals/suites` executes all ten fixture prompts through the agent, persists an `EvalSuite` and one `EvalSuiteItem` per fixture, and creates an `EvalResult` for every completed run. Individual execution failures are persisted as `error` and criterion failures as `failed`. `GET /evals/suites/:id` returns the stored status and score summary. For a counterfactual suite, pass `baselineSuiteId`, `agentId`, and the target fork `timelineId`; each generated run is linked through the existing `CounterfactualRerun` lineage. `GET /evals/suites/:baselineSuiteId/compare/:counterfactualSuiteId` checks that lineage and compares matching fixture IDs. Missing scores are returned as `null`, not zero.
+
+Run `pnpm eval` with the API server available to execute the full suite and print a table. Set `REWIRE_API_URL` to target a non-default API URL.
 
 ## Scoring
 

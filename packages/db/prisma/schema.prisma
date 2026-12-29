@@ -29,6 +29,7 @@ model Timeline {
   memories             Memory[]
   runs                 AgentRun[]
   counterfactualReruns CounterfactualRerun[]
+  evalSuites           EvalSuite[]
   createdAt            DateTime   @default(now())
 
   @@index([agentId])
@@ -143,6 +144,7 @@ model AgentRun {
   counterfactualRerunId String?              @unique
   counterfactualRerun   CounterfactualRerun? @relation("RerunExecution", fields: [counterfactualRerunId], references: [id], onDelete: SetNull)
   evalResults    EvalResult[]
+  evalSuiteItems EvalSuiteItem[]
 
   @@index([agentId, createdAt])
   @@index([conversationId])
@@ -152,12 +154,60 @@ model EvalResult {
   id        String   @id @default(uuid())
   runId     String
   run       AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  suiteItems EvalSuiteItem[]
   fixtureId String
   scores    Json
   createdAt DateTime @default(now())
 
   @@index([runId, createdAt])
   @@index([fixtureId, createdAt])
+}
+
+enum EvalSuiteStatus {
+  running
+  completed
+  failed
+}
+
+enum EvalSuiteItemStatus {
+  pending
+  running
+  passed
+  failed
+  error
+}
+
+model EvalSuite {
+  id                   String          @id @default(uuid())
+  status               EvalSuiteStatus @default(running)
+  baselineSuiteId      String?
+  baselineSuite        EvalSuite?      @relation("EvalSuiteComparison", fields: [baselineSuiteId], references: [id], onDelete: SetNull)
+  counterfactualSuites EvalSuite[]     @relation("EvalSuiteComparison")
+  timelineId           String?
+  timeline             Timeline?       @relation(fields: [timelineId], references: [id], onDelete: SetNull)
+  items                EvalSuiteItem[]
+  createdAt            DateTime        @default(now())
+  completedAt          DateTime?
+
+  @@index([baselineSuiteId])
+  @@index([status, createdAt])
+}
+
+model EvalSuiteItem {
+  id           String              @id @default(uuid())
+  suiteId      String
+  suite        EvalSuite           @relation(fields: [suiteId], references: [id], onDelete: Cascade)
+  fixtureId    String
+  status       EvalSuiteItemStatus @default(pending)
+  runId        String?
+  run          AgentRun?           @relation(fields: [runId], references: [id], onDelete: SetNull)
+  evalResultId String?
+  evalResult   EvalResult?         @relation(fields: [evalResultId], references: [id], onDelete: SetNull)
+  errorInfo    String?
+  createdAt    DateTime            @default(now())
+
+  @@unique([suiteId, fixtureId])
+  @@index([runId])
 }
 
 model CounterfactualRerun {
