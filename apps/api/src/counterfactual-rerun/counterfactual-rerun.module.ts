@@ -28,5 +28,6 @@ import { CounterfactualRerunWorker } from "./counterfactual-rerun.worker";
     CounterfactualRerunProcessor,
     CounterfactualRerunWorker,
   ],
+  exports: [CounterfactualRerunService],
 })
 export class CounterfactualRerunModule {}
