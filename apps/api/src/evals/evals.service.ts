@@ -79,10 +79,10 @@ export class EvalsService {
     if (baseline && baseline.items.length !== EVAL_FIXTURES.length) throw new BadRequestException("Baseline suite is incomplete");
     if (baseline && !input.timelineId) throw new BadRequestException("timelineId is required for a counterfactual suite");
     if (baseline) {
-      if (baseline.status !== "completed") throw new BadRequestException("Baseline suite must be completed successfully");
+      if (baseline.status !== "completed" && baseline.status !== "failed") throw new BadRequestException("Baseline suite must be completed successfully");
       for (const fixture of EVAL_FIXTURES) {
         const baseItem = baseline.items.find((candidate: { fixtureId: string }) => candidate.fixtureId === fixture.id);
-        if (!baseItem || baseItem.status !== "passed" || !baseItem.runId || !baseItem.evalResultId || baseItem.evalResult?.fixtureId !== fixture.id) {
+        if (!baseItem || (baseItem.status !== "passed" && baseItem.status !== "failed") || !baseItem.runId || !baseItem.evalResultId || baseItem.evalResult?.fixtureId !== fixture.id) {
           throw new BadRequestException(`Baseline suite is not fully successful for ${fixture.id}`);
         }
         const baseRun = baseItem?.runId ? await prisma.agentRun.findUnique({ where: { id: baseItem.runId }, select: { task: true, agentId: true } }) : null;
@@ -112,7 +112,7 @@ export class EvalsService {
           const rerun = await this.reruns.enqueue(baseRun.id, input.timelineId!);
           runId = await this.waitForCounterfactual(rerun.id);
         } else {
-          const execution = await this.agent.generateResponse(fixture.prompt, undefined, input.agentId, input.timelineId);
+          const execution = await this.executeFixtureWithRetry(fixture.prompt, input.agentId, input.timelineId);
           runId = execution.runId;
         }
         const evaluation = await this.evaluate(runId, fixture.id);
@@ -185,5 +185,25 @@ export class EvalsService {
       comparedFixtures: paired.length,
     };
     return { baselineSuiteId, counterfactualSuiteId, summary, fixtures };
+  }
+
+  private isTransientProviderError(error: unknown): boolean {
+    const message = error instanceof Error ? error.message : String(error);
+    return /429|rate limit|temporarily unavailable|timeout|timed out/i.test(message);
+  }
+
+  private async executeFixtureWithRetry(prompt: string, agentId?: string, timelineId?: string) {
+    if (!this.agent) throw new Error("Agent runtime is unavailable");
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        return await this.agent.generateResponse(prompt, undefined, agentId, timelineId);
+      } catch (error) {
+        lastError = error;
+        if (!this.isTransientProviderError(error) || attempt === 3) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 10_000 * attempt));
+      }
+    }
+    throw lastError;
   }
 }

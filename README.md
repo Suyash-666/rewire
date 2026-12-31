@@ -198,6 +198,13 @@ The central idea is simple:
 
 **Don't just inspect what an AI agent answers. Inspect what it remembers, change that memory, and measure what changes.**
 
+## How Rewire Differs from Mem0, Zep, and Letta
+
+- **Mem0**, **Zep**, and **Letta** primarily focus on storing, indexing, and retrieving persistent memory for agents at runtime.
+- **Rewire** treats agent memory as a controllable, versioned artifact: every memory carries provenance and version history, and edits, pins, soft-forgets, and timeline forks require audited `SurgeryOp` records.
+- Instead of only improving recall, Rewire lets you **fork a timeline**, rerun the exact same task via **BullMQ counterfactual execution**, inspect a side-by-side **answer + execution trace diff**, and measure the impact with a **10-fixture evaluation suite**.
+- In short: Rewire is a **memory surgery and counterfactual evaluation studio**, not just a memory store.
+
 ---
 
 Built by Suyash Pawar.

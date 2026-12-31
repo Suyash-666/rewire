@@ -186,8 +186,10 @@ export default function MemoryGraphPage() {
           <Link href="/" className="flex items-center gap-2.5 text-sm font-semibold tracking-tight"><span className="grid size-7 place-items-center rounded-lg bg-violet-500/15 text-violet-300"><Sparkles size={15} /></span>Rewire<span className="hidden text-zinc-600 sm:inline">/</span><span className="hidden font-normal text-zinc-400 sm:inline">Memory workspace</span></Link>
           <nav className="flex items-center gap-1 text-xs" aria-label="Main navigation">
             <Link href="/" className="rounded-md px-3 py-2 text-zinc-500 transition hover:bg-zinc-900 hover:text-zinc-200">Overview</Link>
+            <Link href="/runs" className="rounded-md px-3 py-2 text-zinc-500 transition hover:bg-zinc-900 hover:text-zinc-200">Runs</Link>
             <Link href="/memory-graph" className="rounded-md bg-zinc-900 px-3 py-2 text-zinc-100">Memory graph</Link>
             <Link href="/diff" className="rounded-md px-3 py-2 text-zinc-500 transition hover:bg-zinc-900 hover:text-zinc-200">Diff</Link>
+            <Link href="/evaluation" className="rounded-md px-3 py-2 text-zinc-500 transition hover:bg-zinc-900 hover:text-zinc-200">Evaluation</Link>
           </nav>
         </div>
       </header>

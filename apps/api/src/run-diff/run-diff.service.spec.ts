@@ -31,6 +31,7 @@ test("service returns validated comparison IDs, timelines, answers and counts", 
   equal(result.baselineRunId, "base");
   equal(result.counterfactualTimelineId, "fork");
   deepStrictEqual(result.answerDiff.map((part) => part.kind), ["removed", "added"]);
+  deepStrictEqual(result.answerSummary, { added: 1, removed: 1, unchanged: 0 });
 });
 
 test("service accepts a counterfactual timeline whose parent is the baseline timeline", async (context) => {

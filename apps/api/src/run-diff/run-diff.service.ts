@@ -10,6 +10,7 @@ export interface RunDiffResponse {
   baselineAnswer: string;
   counterfactualAnswer: string;
   answerDiff: ReturnType<typeof answerDiff>;
+  answerSummary: { added: number; removed: number; unchanged: number };
   baselineTrace: unknown[];
   counterfactualTrace: unknown[];
   traceDiff: ReturnType<typeof traceDiff>;
@@ -52,6 +53,14 @@ export class RunDiffService {
     const counterfactualAnswer = answerOf(counterfactual.result);
     const answerParts = answerDiff(baselineAnswer, counterfactualAnswer);
     const traceSteps = traceDiff(baseline.trace, counterfactual.trace);
+    const countLines = (text: string) => (text ? text.match(/.*(?:\n|$)/g)?.filter(Boolean).length ?? 1 : 0);
+    const answerSummary = answerParts.reduce(
+      (acc, part) => {
+        acc[part.kind] += countLines(part.text);
+        return acc;
+      },
+      { added: 0, removed: 0, unchanged: 0 },
+    );
     return {
       baselineRunId: baseline.id,
       counterfactualRunId: counterfactual.id,
@@ -60,6 +69,7 @@ export class RunDiffService {
       baselineAnswer,
       counterfactualAnswer,
       answerDiff: answerParts,
+      answerSummary,
       baselineTrace: Array.isArray(baseline.trace) ? baseline.trace : [],
       counterfactualTrace: Array.isArray(counterfactual.trace) ? counterfactual.trace : [],
       traceDiff: traceSteps,

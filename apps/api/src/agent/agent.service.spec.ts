@@ -74,5 +74,12 @@ test("agent runtime persists task, result, trace, and the selected memory timeli
     model: "test-model",
     usage: { total_tokens: 8 },
   });
-  deepStrictEqual(runData?.trace, []);
+  const trace = runData?.trace as Array<{ tool: string; operation: string; status: string; arguments: unknown; result: { count: number; memories: Array<{ type: string; pinned: boolean }> } }>;
+  equal(trace.length, 1);
+  equal(trace[0].tool, "memory_read");
+  equal(trace[0].operation, "retrieve_context");
+  equal(trace[0].status, "success");
+  deepStrictEqual(trace[0].arguments, { agentId: "agent-1", timelineId: "timeline-fork" });
+  equal(trace[0].result.count, 1);
+  deepStrictEqual(trace[0].result.memories, [{ type: "fact", pinned: true }]);
 });

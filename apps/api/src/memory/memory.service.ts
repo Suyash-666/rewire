@@ -14,7 +14,7 @@ export function buildContextMemoryQuery(agentId: string, timelineId?: string) {
     },
     orderBy: [{ pinned: "desc" as const }, { createdAt: "desc" as const }],
     take: 50,
-    select: { content: true, type: true, pinned: true },
+    select: { id: true, content: true, type: true, pinned: true },
   };
 }
 

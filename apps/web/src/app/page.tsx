@@ -7,6 +7,8 @@ import Link from "next/link";
 import { Network } from "lucide-react";
 import { ArrowLeftRight } from "lucide-react";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+
 async function InfrastructureStatus() {
   let health = {
     status: "offline",
@@ -14,10 +16,7 @@ async function InfrastructureStatus() {
   };
 
   try {
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL}/health`,
-      { cache: "no-store" }
-    );
+    const response = await fetch(`${API_URL}/health`, { cache: "no-store" });
     if (!response.ok) throw new Error("API unavailable");
     health = await response.json();
   } catch {}
@@ -59,7 +58,8 @@ export default function Home() {
               Agentic Memory Surgery Studio
             </p>
           </div>
-          <Link href="/memory-graph" className="inline-flex h-8 items-center gap-2 rounded-md border border-zinc-800 bg-zinc-900 px-3 text-xs text-zinc-200 transition hover:border-violet-500/40 hover:text-violet-200">
+          <Link href="/runs" className="ml-2 inline-flex h-8 items-center gap-2 rounded-md border border-zinc-800 bg-zinc-900 px-3 text-xs text-zinc-200 transition hover:border-violet-500/40 hover:text-violet-200">Runs</Link>
+          <Link href="/memory-graph" className="ml-2 inline-flex h-8 items-center gap-2 rounded-md border border-zinc-800 bg-zinc-900 px-3 text-xs text-zinc-200 transition hover:border-violet-500/40 hover:text-violet-200">
             <Network size={13} className="text-violet-300" />
             Memory graph
           </Link>
@@ -89,7 +89,7 @@ export default function Home() {
                 Inspect, edit, pin and forget agent memories.
               </p>
               <p className="mt-4 text-sm text-violet-400">
-                Agent Runtime — Coming next
+                Workflow: Run → Memory Graph → Surgery → Diff → Evaluation
               </p>
             </CardContent>
           </Card>

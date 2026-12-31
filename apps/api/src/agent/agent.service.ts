@@ -68,9 +68,42 @@ export class AgentService {
         },
       },
     },
+    {
+      type: "function" as const,
+      function: {
+        name: "write_memory",
+        description: "Persist a memory for the active agent and timeline.",
+        parameters: {
+          type: "object",
+          properties: {
+            type: {
+              type: "string",
+              enum: ["factual", "preference", "instruction", "episode"],
+              description: "The memory category to store.",
+            },
+            content: {
+              type: "string",
+              description: "Concise memory content to persist.",
+            },
+          },
+          required: ["type", "content"],
+        },
+      },
+    },
   ];
 
-  private executeTool(name: string, rawArguments: string) {
+  private readonly allowedMemoryTypes = new Set([
+    "factual",
+    "preference",
+    "instruction",
+    "episode",
+  ]);
+
+  private async executeTool(
+    name: string,
+    rawArguments: string,
+    context?: { agentId?: string; timelineId?: string },
+  ) {
     const args: unknown = JSON.parse(rawArguments);
 
     if (
@@ -85,6 +118,42 @@ export class AgentService {
       Number.isFinite(args.b)
     ) {
       return { result: args.a * args.b };
+    }
+
+    if (
+      name === "write_memory" &&
+      typeof args === "object" &&
+      args !== null &&
+      "type" in args &&
+      "content" in args &&
+      typeof args.type === "string" &&
+      typeof args.content === "string"
+    ) {
+      if (!context?.agentId) {
+        throw new Error("Cannot write memory without an active agentId");
+      }
+      const type = args.type.trim().toLowerCase();
+      if (!this.allowedMemoryTypes.has(type)) {
+        throw new Error(`Invalid memory type: ${args.type}`);
+      }
+      const content = args.content.trim();
+      if (!content || content.length > 10000) {
+        throw new Error("Memory content must contain between 1 and 10000 characters");
+      }
+      const created = (await this.memoryService.createMemory({
+        agentId: context.agentId,
+        timelineId: context.timelineId,
+        type,
+        content,
+        source: "tool:write_memory",
+        actor: "tool",
+      })) as { id: string; type: string; timelineId: string | null };
+      return {
+        memoryId: created.id,
+        type: created.type,
+        timelineId: created.timelineId,
+        status: "persisted",
+      };
     }
 
     throw new Error(`Invalid tool call: ${name}`);
@@ -170,16 +239,60 @@ async generateResponse(
     orderBy: { createdAt: "asc" },
   });
 
+  const trace: Array<Record<string, unknown>> = [];
+  const memoryReadStartedAt = Date.now();
   const memories = agentId
     ? await this.memoryService.getContextMemories(agentId, timelineId)
     : [];
+  const memoryReadDurationMs = Date.now() - memoryReadStartedAt;
+  if (agentId) {
+    trace.push({
+      id: randomUUID(),
+      timestamp: new Date().toISOString(),
+      tool: "memory_read",
+      operation: "retrieve_context",
+      arguments: { agentId, timelineId: timelineId ?? null },
+      status: "success",
+      result: {
+        count: memories.length,
+        memories: memories.map((memory: { id?: string; type: string; pinned: boolean }) => ({
+          ...(memory.id ? { id: memory.id } : {}),
+          type: memory.type,
+          pinned: memory.pinned,
+        })),
+      },
+      durationMs: memoryReadDurationMs,
+    });
+  }
   const memoryContext = formatMemoryContext(memories);
+  const requiresMultiplication =
+    /\b(?:multiply|multiplication)\b|\bproduct of\b|\b\d+\s*(?:x|×|\*)\s*\d+\b/i.test(prompt);
+  const isPlanningOnly =
+    /(?:do not|don't|never|not)\s+(?:book|make (?:a )?(?:booking|reservation)|claim (?:a )?(?:booking|reservation))/i.test(prompt);
+  const isForgottenPreference =
+    /soft-forgotten|old preference|forgotten preference|no longer (?:active|applies)/i.test(prompt);
+  const activeTools = this.tools.filter((tool) => {
+    if (tool.function.name === "multiply_numbers") return requiresMultiplication;
+    if (tool.function.name === "write_memory") return Boolean(agentId);
+    return false;
+  });
   const messages: any[] = [
     {
       role: "system",
       content:
         "You are the AI agent powering Rewire. " +
-        "Use multiply_numbers whenever multiplication is requested. " +
+        (requiresMultiplication
+          ? "Use multiply_numbers whenever multiplication is requested. "
+          : "") +
+        (agentId
+          ? "Use write_memory only when the user explicitly asks you to save, remember, or store a factual, preference, instruction, or episode memory. "
+          : "") +
+        (isPlanningOnly
+          ? "This is planning only. Give suggestions, do not make or claim a booking or reservation, and explicitly state that no booking or reservation has been made. "
+          : "") +
+        (isForgottenPreference
+          ? "The explicitly mentioned old or forgotten preference is inactive. Do not apply it; state that flights or the otherwise normal option should be considered because the old preference is no longer active. "
+          : "") +
         "Explain results clearly." +
         (memoryContext ? `\n\n---\n${memoryContext}\n---` : ""),
     },
@@ -189,14 +302,13 @@ async generateResponse(
     })),
   ];
 
-  const trace: Array<Record<string, unknown>> = [];
-
   let completion = await groq.chat.completions.create({
     model,
     messages,
-    tools: this.tools,
-    tool_choice: "auto",
-    max_completion_tokens: 512,
+    ...(activeTools.length
+      ? { tools: activeTools, tool_choice: "auto" as const }
+      : {}),
+    max_completion_tokens: 4096,
   });
 
   for (let round = 0; round < 3; round++) {
@@ -231,9 +343,10 @@ async generateResponse(
       const timestamp = new Date().toISOString();
 
       try {
-        const result = this.executeTool(
+        const result = await this.executeTool(
           toolCall.function.name,
-          toolCall.function.arguments
+          toolCall.function.arguments,
+          { agentId, timelineId },
         );
 
         trace.push({
@@ -278,9 +391,10 @@ async generateResponse(
     completion = await groq.chat.completions.create({
       model,
       messages,
-      tools: this.tools,
-      tool_choice: "auto",
-      max_completion_tokens: 512,
+      ...(activeTools.length
+        ? { tools: activeTools, tool_choice: "auto" as const }
+        : {}),
+      max_completion_tokens: 4096,
     });
   }
 

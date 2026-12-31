@@ -8,7 +8,7 @@ test("agent memory retrieval excludes forgotten memories and isolates agent and 
     where: { agentId: "agent-a", timelineId: "timeline-a", forgottenAt: null },
     orderBy: [{ pinned: "desc" }, { createdAt: "desc" }],
     take: 50,
-    select: { content: true, type: true, pinned: true },
+    select: { id: true, content: true, type: true, pinned: true },
   });
 });
 

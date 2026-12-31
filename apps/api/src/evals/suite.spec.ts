@@ -96,7 +96,7 @@ test("counterfactual suite delegates every rerun to the queue-backed rerun servi
 });
 
 test("counterfactual suite rejects a baseline that is failed or missing an evaluation", async (context) => {
-  let baselineStatus = "failed";
+  let baselineStatus = "running";
   let firstStatus = "failed";
   let firstEvalId: string | null = `eval-${EVAL_FIXTURES[0].id}`;
   install(context, {
@@ -110,6 +110,44 @@ test("counterfactual suite rejects a baseline that is failed or missing an evalu
   firstStatus = "passed";
   firstEvalId = null;
   await rejects(service.runSuite({ agentId: "agent", timelineId: "timeline", baselineSuiteId: "baseline" }), /not fully successful/);
+});
+
+test("counterfactual suite allows a completed baseline with an individual failed fixture when run and evaluation are valid", async (context) => {
+  const statuses = new Map<string, string>();
+  const evalScores = new Map<string, unknown>();
+  const enqueued: string[] = [];
+  const baselineItems = EVAL_FIXTURES.map((fixture, index) => ({
+    fixtureId: fixture.id,
+    status: index === 0 ? "failed" : "passed",
+    runId: `base-${fixture.id}`,
+    evalResultId: `base-eval-${fixture.id}`,
+    evalResult: { fixtureId: fixture.id },
+  }));
+  install(context, {
+    agent: { findUnique: async () => ({ id: "agent" }) },
+    timeline: { findUnique: async () => ({ id: "timeline", agentId: "agent" }) },
+    evalSuite: {
+      create: async () => ({ id: "cf-suite" }),
+      update: async () => ({}),
+      findUnique: async ({ where }: { where: { id: string } }) => where.id === "baseline"
+        ? { id: "baseline", status: "completed", items: baselineItems }
+        : ({ id: "cf-suite", status: "completed", baselineSuiteId: "baseline", timelineId: "timeline", items: EVAL_FIXTURES.map((fixture) => ({ fixtureId: fixture.id, status: statuses.get(fixture.id) ?? "pending", runId: `cf-${fixture.id}`, errorInfo: null, evalResult: { fixtureId: fixture.id, scores: evalScores.get(fixture.id) ?? null } })) }),
+    },
+    evalSuiteItem: {
+      findUnique: async ({ where }: { where: { suiteId_fixtureId: { fixtureId: string } } }) => ({ id: where.suiteId_fixtureId.fixtureId }),
+      update: async ({ where, data }: { where: { id: string }; data: { status: string; evalResultId?: string } }) => { statuses.set(where.id, data.status); return {}; },
+    },
+    agentRun: { findUnique: async ({ where }: { where: { id?: string } }) => { const id = where.id ?? ""; const fixture = EVAL_FIXTURES.find((candidate) => id.endsWith(candidate.id)); return fixture ? { id, task: fixture.prompt, agentId: "agent", result: { content: "" } } : null; } },
+    evalResult: { create: async ({ data }: { data: { runId: string; fixtureId: string; scores: unknown } }) => { evalScores.set(data.fixtureId, data.scores); return { id: `eval-${data.fixtureId}`, createdAt: new Date() }; } },
+  });
+  const reruns = {
+    enqueue: async (baselineRunId: string, timelineId: string) => { equal(timelineId, "timeline"); enqueued.push(baselineRunId); return { id: `rerun-${baselineRunId}`, baselineRunId, timelineId, status: "queued", createdAt: new Date() }; },
+    getById: async (id: string) => { const fixture = EVAL_FIXTURES.find((candidate) => id.endsWith(candidate.id)); return { id, status: "completed", resultRunId: `cf-${fixture?.id}`, errorInfo: null }; },
+  };
+  const agent = { generateResponse: async () => { throw new Error("suite must use the rerun queue"); } };
+  const result = await new EvalsService(agent as never, reruns as never).runSuite({ agentId: "agent", timelineId: "timeline", baselineSuiteId: "baseline" });
+  equal(enqueued.length, 10);
+  equal(result.fixtures.length, 10);
 });
 
 test("compares fixture scores only through persisted counterfactual lineage", async (context) => {

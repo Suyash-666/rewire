@@ -45,6 +45,10 @@ test("PATCH /memories/:id records the surgery note in audit details", async (con
     },
   };
   installTransaction(context, tx);
+  const client = prisma as unknown as { timeline: { findUnique: unknown } };
+  const originalFindUnique = client.timeline.findUnique;
+  client.timeline.findUnique = async () => ({ id: "timeline-2", name: "Branch" });
+  context.after(() => { client.timeline.findUnique = originalFindUnique; });
 
   await service.updateMemory("memory-1", { content: "After", note: "Corrected an outdated fact" });
 
@@ -75,6 +79,10 @@ test("PATCH /memories/:id/pin records the surgery note in audit details", async 
     },
   };
   installTransaction(context, tx);
+  const client = prisma as unknown as { timeline: { findUnique: unknown } };
+  const originalFindUnique = client.timeline.findUnique;
+  client.timeline.findUnique = async () => ({ id: "timeline-2", name: "Branch" });
+  context.after(() => { client.timeline.findUnique = originalFindUnique; });
 
   await service.setPinned("memory-1", { pinned: true, note: "This is important" });
 
@@ -103,6 +111,10 @@ test("DELETE /memories/:id records the note and only soft-forgets the memory", a
     },
   };
   installTransaction(context, tx);
+  const client = prisma as unknown as { timeline: { findUnique: unknown } };
+  const originalFindUnique = client.timeline.findUnique;
+  client.timeline.findUnique = async () => ({ id: "timeline-2", name: "Branch" });
+  context.after(() => { client.timeline.findUnique = originalFindUnique; });
 
   const result = await service.forgetMemory("memory-1", { note: "No longer relevant" });
 
@@ -143,6 +155,10 @@ test("POST /timelines/:id/fork records the note in each fork audit record", asyn
     },
   };
   installTransaction(context, tx);
+  const client = prisma as unknown as { timeline: { findUnique: unknown } };
+  const originalFindUnique = client.timeline.findUnique;
+  client.timeline.findUnique = async () => ({ id: "timeline-2", name: "Branch" });
+  context.after(() => { client.timeline.findUnique = originalFindUnique; });
 
   await timelineService.forkTimeline("timeline-1", {
     name: "Branch",
